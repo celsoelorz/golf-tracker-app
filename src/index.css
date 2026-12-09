@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/* Colores base de la app (alto contraste para leer a pleno sol). */
+@theme {
+  --color-fairway: #14532d;
+  --color-putting: #4ade80;
+  --color-flag: #facc15;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-white text-lg text-black antialiased;
+    font-family: system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    overscroll-behavior-y: none;
+  }
+
+  #root {
+    min-height: 100dvh;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  /* Sin zoom por doble toque y sin seleccionar texto al pulsar rápido. */
+  button,
+  [role="button"] {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: pointer;
+  }
+
+  button:focus-visible {
+    outline: 4px solid var(--color-flag);
+    outline-offset: 2px;
+  }
+
+  /* Los iPhone hacen zoom en campos de menos de 16 px: aquí todos son mayores. */
+  input {
+    font-size: max(16px, 1em);
+  }
+}
