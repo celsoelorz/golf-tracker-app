@@ -37,7 +37,7 @@ export function PlayersScreen() {
                 onClick={() => navigate(`/players/${p.id}`)}
                 className="flex min-h-18 w-full items-center gap-3 rounded-2xl border-2 border-black bg-white px-3 py-2 text-left active:bg-neutral-100"
               >
-                <PlayerBadge initials={p.initials} color={p.color} />
+                <PlayerBadge playerId={p.id} initials={p.initials} color={p.color} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="truncate text-xl font-black">{p.name}</span>

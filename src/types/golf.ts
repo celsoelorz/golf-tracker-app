@@ -57,6 +57,8 @@ export interface Player {
   color: string
   /** Barra habitual por nombre ("Amarillas"), para preseleccionarla en cualquier campo. */
   preferredTeeName?: string
+  /** Foto cuadrada y reducida (data URL JPEG). Las rondas no la copian: se busca por id. */
+  photo?: string
   archived?: boolean
   createdAt: IsoDateTime
   updatedAt: IsoDateTime

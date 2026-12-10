@@ -98,7 +98,7 @@ export function StatsScreen() {
                   p.id === playerId ? 'bg-black text-white' : 'bg-white'
                 }`}
               >
-                <PlayerBadge initials={p.initials} color={p.color} size="sm" />
+                <PlayerBadge playerId={p.id} initials={p.initials} color={p.color} size="sm" />
                 {p.name.split(' ')[0]}
               </button>
             ))}

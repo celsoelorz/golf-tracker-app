@@ -14,6 +14,7 @@ import { formatToPar } from '../lib/format'
 import { navigate } from '../lib/router'
 import { scoreMarkClass } from '../lib/scoreStyle'
 import { goToHole, setScore, updateActiveRound } from '../state/actions'
+import { celebrateHole } from '../state/celebrations'
 import { getState, useGolfStore } from '../state/useGolfStore'
 import type { FairwayResult } from '../types/golf'
 import { confirmAndFinish } from './roundFlow'
@@ -121,11 +122,27 @@ export function HoleScreen() {
             <ClipboardList className="size-8" strokeWidth={2.5} />
           </Button>
           {next !== null ? (
-            <Button className="flex-1" onClick={() => goToHole(next)}>
+            <Button
+              className="flex-1"
+              onClick={() => {
+                celebrateHole(round, hole.number)
+                goToHole(next)
+              }}
+            >
               Hoyo {next} <ChevronRight className="size-8" strokeWidth={3} />
             </Button>
           ) : (
-            <Button className="flex-1" variant="dark" onClick={() => confirmAndFinish(round)}>
+            <Button
+              className="flex-1"
+              variant="dark"
+              // Primero la celebración del último hoyo; al cerrarla, terminar.
+              onClick={() =>
+                celebrateHole(round, hole.number, () => {
+                  const latest = getState().activeRound
+                  if (latest) confirmAndFinish(latest)
+                })
+              }
+            >
               <CircleCheck className="size-7" strokeWidth={2.75} /> Terminar
             </Button>
           )}
@@ -186,7 +203,7 @@ export function HoleScreen() {
                   onClick={() => setSelectedIndex(i)}
                   className={`flex min-h-14 min-w-0 flex-1 items-center gap-1.5 ${reverse ? 'flex-row-reverse text-right' : 'text-left'}`}
                 >
-                  <PlayerBadge initials={player.initials} color={player.color} size="sm" />
+                  <PlayerBadge playerId={player.playerId} initials={player.initials} color={player.color} size="sm" />
                   <span className="min-w-0">
                     <span className={`flex items-baseline gap-1 ${reverse ? 'justify-end' : ''}`}>
                       {/* Solo el nombre de pila: el nombre completo no cabe junto al +/−. */}
@@ -226,7 +243,7 @@ export function HoleScreen() {
 
         <section className="space-y-4 rounded-2xl border-[3px] border-black p-3" aria-label={`Detalles de ${selected.name}`}>
           <div className="flex items-center gap-2">
-            <PlayerBadge initials={selected.initials} color={selected.color} size="sm" />
+            <PlayerBadge playerId={selected.playerId} initials={selected.initials} color={selected.color} size="sm" />
             <h2 className="min-w-0 flex-1 truncate text-xl font-black">{selected.name}</h2>
           </div>
 

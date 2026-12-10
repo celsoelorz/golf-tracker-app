@@ -24,7 +24,7 @@ export function RoundSummary({ round }: { round: Round }) {
             {round.players.length > 1 && (
               <span className="w-6 text-2xl font-black tabular-nums">{position + 1}</span>
             )}
-            <PlayerBadge initials={player.initials} color={player.color} />
+            <PlayerBadge playerId={player.playerId} initials={player.initials} color={player.color} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-xl font-black">{player.name}</p>
               <p className="text-base font-bold">

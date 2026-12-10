@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { CelebrationOverlay } from './components/CelebrationOverlay'
 import { SaveErrorBanner } from './components/Feedback'
 import { matchPath, useRoutePath } from './lib/router'
 import { CourseEditorScreen } from './screens/CourseEditorScreen'
@@ -57,6 +58,7 @@ function App() {
     <>
       <SaveErrorBanner />
       <Router path={path} />
+      <CelebrationOverlay />
     </>
   )
 }

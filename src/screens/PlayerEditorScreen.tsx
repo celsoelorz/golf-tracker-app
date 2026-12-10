@@ -1,13 +1,15 @@
-import { Check, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { Camera, Check, Trash2, X } from 'lucide-react'
+import { type ChangeEvent, useRef, useState } from 'react'
 import { PlayerBadge, TeeDot } from '../components/Badges'
 import { Button } from '../components/Button'
+import { Notice } from '../components/Feedback'
 import { FieldLabel, NumberInput, TextField } from '../components/Fields'
 import { Screen } from '../components/Screen'
 import { Toggle } from '../components/Toggle'
 import { PLAYER_COLORS, TEE_PRESETS, readableTextColor } from '../lib/colors'
 import { suggestInitials } from '../lib/format'
 import { newId, nowIso } from '../lib/id'
+import { photoFromFile } from '../lib/photo'
 import { navigate } from '../lib/router'
 import { deletePlayer, savePlayer, updateSettings } from '../state/actions'
 import { getState, useGolfStore } from '../state/useGolfStore'
@@ -37,6 +39,26 @@ export function PlayerEditorScreen({ id }: { id: string }) {
   const [initialsEdited, setInitialsEdited] = useState(!isNew)
   const [isPlus, setIsPlus] = useState((existing?.handicapIndex ?? 0) < 0)
   const [isOwner, setIsOwner] = useState(existing ? ownerId === existing.id : ownerId === null)
+  const photoInput = useRef<HTMLInputElement>(null)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoError, setPhotoError] = useState<string | null>(null)
+
+  const pickPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    // Vacía el campo para poder volver a elegir la misma foto.
+    event.target.value = ''
+    if (!file) return
+    setPhotoBusy(true)
+    setPhotoError(null)
+    try {
+      const photo = await photoFromFile(file)
+      setDraft((d) => ({ ...d, photo }))
+    } catch (error) {
+      setPhotoError(error instanceof Error ? error.message : 'No se ha podido abrir la foto.')
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
 
   const absHandicap = draft.handicapIndex === null ? null : Math.abs(draft.handicapIndex)
   const setHandicap = (abs: number | null, plus: boolean) =>
@@ -70,9 +92,41 @@ export function PlayerEditorScreen({ id }: { id: string }) {
       }
     >
       <div className="space-y-5">
-        <div className="flex items-center gap-3">
-          <PlayerBadge initials={draft.initials || suggestInitials(draft.name)} color={draft.color} size="lg" />
-          <p className="text-lg font-bold">Así se verá en la tarjeta.</p>
+        <div className="space-y-2">
+          <div className="flex items-center gap-4">
+            <PlayerBadge
+              initials={draft.initials || suggestInitials(draft.name)}
+              color={draft.color}
+              photo={draft.photo}
+              size="xl"
+            />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                className="w-full"
+                disabled={photoBusy}
+                icon={<Camera className="size-6" strokeWidth={2.5} />}
+                onClick={() => photoInput.current?.click()}
+              >
+                {photoBusy ? 'Preparando…' : draft.photo ? 'Cambiar foto' : 'Añadir foto'}
+              </Button>
+              {draft.photo && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="w-full"
+                  icon={<X className="size-6" strokeWidth={2.5} />}
+                  onClick={() => setDraft((d) => ({ ...d, photo: undefined }))}
+                >
+                  Quitar foto
+                </Button>
+              )}
+            </div>
+            <input ref={photoInput} type="file" accept="image/*" className="hidden" onChange={pickPhoto} />
+          </div>
+          <p className="text-base font-bold">Sale en la tarjeta y en la celebración de cada birdie o eagle.</p>
+          {photoError && <Notice>{photoError}</Notice>}
         </div>
 
         <TextField

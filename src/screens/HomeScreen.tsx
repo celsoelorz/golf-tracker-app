@@ -37,7 +37,7 @@ function ActiveRoundCard({ round, ownerId }: { round: Round; ownerId: Id | null 
       <ul className="space-y-1.5">
         {totals.map(({ player, totals: t }) => (
           <li key={player.playerId} className="flex items-center gap-2 rounded-xl bg-white px-2 py-1.5">
-            <PlayerBadge initials={player.initials} color={player.color} size="sm" />
+            <PlayerBadge playerId={player.playerId} initials={player.initials} color={player.color} size="sm" />
             <span className="min-w-0 flex-1 truncate text-lg font-extrabold">
               {player.name}
               {player.playerId === ownerId && ' (tú)'}

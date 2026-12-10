@@ -75,7 +75,7 @@ export function SettingsScreen() {
                     settings.ownerPlayerId === p.id ? 'bg-black text-white' : 'bg-white'
                   }`}
                 >
-                  <PlayerBadge initials={p.initials} color={p.color} size="sm" />
+                  <PlayerBadge playerId={p.id} initials={p.initials} color={p.color} size="sm" />
                   <span className="min-w-0 flex-1 truncate text-lg font-extrabold">{p.name}</span>
                 </button>
               ))}

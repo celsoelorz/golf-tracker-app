@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Course, Hole, Par, Player, Round } from '../types/golf'
+import { celebrationKind, holeCelebrations } from './celebration'
 import { allocateHandicapStrokes, courseHandicap, playingHandicap } from './handicap'
 import { createRound, holeOrderFor, pendingHoles, updateScore } from './round'
 import { holeResult, roundTotals, stablefordPoints } from './scoring'
@@ -208,5 +209,42 @@ describe('tendencias', () => {
     const rounds = [finishedRound('r2', '2026-12-02', 0, 2), finishedRound('r1', '2026-12-01', 1, 2)]
     const series = seriesOf(METRICS.score, perRoundStats(rounds, 'p1'))
     expect(series.map((p) => p.value)).toEqual([90, 72])
+  })
+})
+
+describe('celebraciones', () => {
+  it('celebra eagle y birdie siempre, y el par solo con más de 10 de hándicap', () => {
+    expect(celebrationKind(5, 3, 2)).toBe('eagle')
+    expect(celebrationKind(4, 1, 2)).toBe('eagle')
+    expect(celebrationKind(4, 3, 0)).toBe('birdie')
+    expect(celebrationKind(4, 4, 10.1)).toBe('par')
+    expect(celebrationKind(4, 4, 10)).toBeNull()
+    expect(celebrationKind(4, 5, 30)).toBeNull()
+  })
+
+  it('saca las celebraciones de un hoyo, sin bolas levantadas', () => {
+    const course = makeCourse()
+    const scratch: Player = { ...player, id: 'p2', name: 'Ana', handicapIndex: 3 }
+    let round = createRound({
+      course,
+      selection: 'all',
+      format: 'stroke',
+      players: [
+        { player, tee: course.tees[0], playingHandicap: 16, trackStats: true },
+        { player: scratch, tee: course.tees[0], playingHandicap: 3, trackStats: false },
+      ],
+    })
+    // Hoyo 3 (par 3): Celso hace par (hándicap 14,3) y Ana hoyo en uno.
+    round = updateScore(round, 0, 3, { strokes: 3 })
+    round = updateScore(round, 1, 3, { strokes: 1 })
+    const items = holeCelebrations(round, 3)
+    expect(items.map((c) => [c.name, c.kind, c.title])).toEqual([
+      ['Celso', 'par', '¡Par!'],
+      ['Ana', 'eagle', '¡Hoyo en uno!'],
+    ])
+    // Ana hace par con hándicap 3: no se celebra. Celso levanta: tampoco.
+    round = updateScore(round, 0, 4, { strokes: null, pickedUp: true })
+    round = updateScore(round, 1, 4, { strokes: 4 })
+    expect(holeCelebrations(round, 4)).toEqual([])
   })
 })

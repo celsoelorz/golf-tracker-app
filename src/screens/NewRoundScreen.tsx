@@ -252,7 +252,7 @@ export function NewRoundScreen() {
                     active ? 'bg-black text-white' : 'bg-white'
                   }`}
                 >
-                  <PlayerBadge initials={p.initials} color={p.color} size="sm" />
+                  <PlayerBadge playerId={p.id} initials={p.initials} color={p.color} size="sm" />
                   <span className="min-w-0 flex-1 truncate text-lg font-extrabold">{p.name}</span>
                   {active && <Check className="size-5 shrink-0" strokeWidth={3.5} />}
                 </button>
@@ -263,7 +263,7 @@ export function NewRoundScreen() {
           {resolved.map(({ entry, player, tee, suggested, playingHandicap }) => (
             <div key={player.id} className="space-y-3 rounded-2xl border-[3px] border-black p-3">
               <div className="flex items-center gap-3">
-                <PlayerBadge initials={player.initials} color={player.color} />
+                <PlayerBadge playerId={player.id} initials={player.initials} color={player.color} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xl font-black">{player.name}</p>
                   <p className="text-base font-bold">Hándicap exacto {formatHandicap(player.handicapIndex)}</p>

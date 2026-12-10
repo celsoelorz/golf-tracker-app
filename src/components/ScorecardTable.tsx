@@ -142,7 +142,7 @@ export function ScorecardTable({ round, mode, currentHole, onHoleClick }: Scorec
             {round.players.map((p) => (
               <th key={p.playerId} scope="col" className="py-1.5 text-center">
                 <span className="flex flex-col items-center gap-0.5">
-                  <PlayerBadge initials={p.initials} color={p.color} size="sm" />
+                  <PlayerBadge playerId={p.playerId} initials={p.initials} color={p.color} size="sm" />
                   <span className="text-xs font-bold">({formatPlayingHandicap(p.playingHandicap)})</span>
                 </span>
               </th>
