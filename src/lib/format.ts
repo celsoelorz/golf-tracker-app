@@ -55,7 +55,7 @@ export function formatNumber(value: number | null, decimals = 1): string {
 
 export function formatPct(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return '—'
-  return `${Math.round(value * 100)} %`
+  return `${Math.round(value * 100)}\u00a0%`
 }
 
 /** "Celso Elorz" → "CE"; "Celso" → "CEL". */
@@ -68,4 +68,25 @@ export function suggestInitials(name: string): string {
     .map((w) => w[0])
     .join('')
     .toUpperCase()
+}
+
+/** Valor de una estadística: "57 %" o "34,2". */
+export function formatStat(kind: 'pct' | 'number', value: number | null): string {
+  return kind === 'pct' ? formatPct(value) : formatNumber(value)
+}
+
+/** Cambio frente a rondas anteriores: "+6 %", "−0,8", "Igual". */
+export function formatDelta(kind: 'pct' | 'number', delta: number): string {
+  const size = kind === 'pct' ? Math.round(Math.abs(delta) * 100) : Math.abs(delta)
+  if (size === 0) return 'Igual'
+  const sign = delta > 0 ? '+' : '−'
+  return kind === 'pct' ? `${sign}${size}\u00a0%` : `${sign}${formatNumber(size)}`
+}
+
+/** Media de golpes frente al par: "+0,4", "−0,2", "Par". */
+export function formatOverPar(average: number | null, par: number): string {
+  if (average === null) return '—'
+  const diff = Math.round((average - par) * 10) / 10
+  if (diff === 0) return 'Par'
+  return `${diff > 0 ? '+' : '−'}${formatNumber(Math.abs(diff))}`
 }

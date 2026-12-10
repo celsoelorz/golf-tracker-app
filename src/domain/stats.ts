@@ -24,6 +24,11 @@ export function playerStats(rounds: Round[], playerId: Id): PlayerStats {
   const gross18: number[] = []
   const stableford18: number[] = []
   const strokesByPar: Record<3 | 4 | 5, number[]> = { 3: [], 4: [], 5: [] }
+  const girByPar: Record<3 | 4 | 5, { hit: number; possible: number }> = {
+    3: { hit: 0, possible: 0 },
+    4: { hit: 0, possible: 0 },
+    5: { hit: 0, possible: 0 },
+  }
   const distribution: Record<ScoreType, number> = {
     eagleOrBetter: 0,
     birdie: 0,
@@ -37,6 +42,8 @@ export function playerStats(rounds: Round[], playerId: Id): PlayerStats {
   let holes = 0
   let puttHoles = 0
   let putts = 0
+  let onePutts = 0
+  let threePutts = 0
   let girPuttHoles = 0
   let girPutts = 0
   let fairwayPossible = 0
@@ -77,6 +84,8 @@ export function playerStats(rounds: Round[], playerId: Id): PlayerStats {
       if (score?.putts !== undefined && !r.pickedUp) {
         puttHoles++
         putts += score.putts
+        if (score.putts === 1) onePutts++
+        if (score.putts >= 3) threePutts++
         if (r.gir) {
           girPuttHoles++
           girPutts += score.putts
@@ -91,6 +100,10 @@ export function playerStats(rounds: Round[], playerId: Id): PlayerStats {
       if (r.gir !== null) {
         girPossible++
         if (r.gir) girHit++
+        if (r.par === 3 || r.par === 4 || r.par === 5) {
+          girByPar[r.par].possible++
+          if (r.gir) girByPar[r.par].hit++
+        }
       }
       if (r.scrambled !== null) {
         scrambleChances++
@@ -108,6 +121,8 @@ export function playerStats(rounds: Round[], playerId: Id): PlayerStats {
   }
 
   const puttsPerHole = ratio(putts, puttHoles)
+  const scoredHoles = Object.values(distribution).reduce((a, b) => a + b, 0)
+  const parOrBetter = distribution.eagleOrBetter + distribution.birdie + distribution.par
   const penaltiesPerHole = ratio(penalties, statsHoles)
 
   return {
@@ -132,5 +147,27 @@ export function playerStats(rounds: Round[], playerId: Id): PlayerStats {
       5: average(strokesByPar[5]),
     },
     scoreDistribution: distribution,
+    parOrBetterPct: ratio(parOrBetter, scoredHoles),
+    girByPar: {
+      3: ratio(girByPar[3].hit, girByPar[3].possible),
+      4: ratio(girByPar[4].hit, girByPar[4].possible),
+      5: ratio(girByPar[5].hit, girByPar[5].possible),
+    },
+    onePuttPct: ratio(onePutts, puttHoles),
+    threePuttPct: ratio(threePutts, puttHoles),
+    counts: {
+      rounds18: gross18.length,
+      fairwayHit,
+      fairwayPossible,
+      girHit,
+      girPossible,
+      scrambles,
+      scrambleChances,
+      sandSaves,
+      sandChances,
+      putts,
+      puttHoles,
+      penalties,
+    },
   }
 }

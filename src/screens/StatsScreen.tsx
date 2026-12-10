@@ -1,58 +1,69 @@
-import { ChartColumn } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ChartColumn, ChevronRight, TrendingDown, TrendingUp } from 'lucide-react'
 import { PlayerBadge } from '../components/Badges'
 import { Section } from '../components/Fields'
 import { EmptyState } from '../components/Feedback'
 import { Screen } from '../components/Screen'
 import { Segmented } from '../components/Segmented'
+import { StatRow, TrendChip } from '../components/StatCharts'
 import { roundTotals } from '../domain/scoring'
-import { finishedRoundsOf, playerStats } from '../domain/stats'
-import { formatNumber, formatPct, formatShortDate, formatToPar } from '../lib/format'
+import {
+  type Highlight,
+  highlights,
+  METRICS,
+  type MetricKey,
+  type StatsRange,
+  seriesOf,
+  trendOf,
+} from '../domain/trends'
+import {
+  formatDelta,
+  formatNumber,
+  formatOverPar,
+  formatPct,
+  formatShortDate,
+  formatStat,
+} from '../lib/format'
 import { navigate } from '../lib/router'
-import { SCORE_TYPE_BAR, SCORE_TYPE_LABELS } from '../lib/scoreStyle'
-import { useGolfStore } from '../state/useGolfStore'
-import type { Id, ScoreType } from '../types/golf'
+import { setStatsSelection } from '../state/statsSelection'
+import { PAGE_FOR_METRIC, type StatPage } from './statPages'
+import { useStatsData } from './useStatsData'
 
-type Range = 5 | 10 | 20 | 0
+function open(page: StatPage) {
+  navigate(`/stats/${page}`)
+}
 
-function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function HighlightRow({ highlight, good }: { highlight: Highlight; good: boolean }) {
+  const { metric, trend } = highlight
+  const Icon = good ? TrendingUp : TrendingDown
   return (
-    <div className="rounded-2xl border-2 border-black p-3">
-      <p className="text-sm font-extrabold uppercase">{label}</p>
-      <p className="text-3xl leading-tight font-black tabular-nums">{value}</p>
-      {hint && <p className="text-sm font-bold">{hint}</p>}
-    </div>
+    <button
+      type="button"
+      onClick={() => open(PAGE_FOR_METRIC[metric.key])}
+      className="flex min-h-16 w-full items-center gap-3 rounded-2xl border-2 border-black p-2 pr-3 text-left active:bg-neutral-200"
+    >
+      <span
+        className={`flex size-12 shrink-0 items-center justify-center rounded-xl text-white ${
+          good ? 'bg-fairway' : 'bg-red-700'
+        }`}
+      >
+        <Icon className="size-8" strokeWidth={3} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-extrabold uppercase">{good ? 'Lo que más mejora' : 'A vigilar'}</span>
+        <span className="block text-xl leading-tight font-black">
+          {metric.label} {formatDelta(metric.kind, trend.delta)}
+        </span>
+      </span>
+      <ChevronRight className="size-7 shrink-0" strokeWidth={3} aria-hidden="true" />
+    </button>
   )
 }
 
 export function StatsScreen() {
-  const players = useGolfStore((s) => s.players)
-  const rounds = useGolfStore((s) => s.rounds)
-  const ownerId = useGolfStore((s) => s.settings.ownerPlayerId)
+  const { playersWithRounds, playerId, range, current, stats, previousStats, perRound, comparison } =
+    useStatsData()
 
-  const playersWithRounds = useMemo(
-    () => players.filter((p) => finishedRoundsOf(rounds, p.id).length > 0),
-    [players, rounds],
-  )
-  const [chosenId, setChosenId] = useState<Id | null>(null)
-  const [range, setRange] = useState<Range>(10)
-
-  const playerId =
-    chosenId ??
-    (playersWithRounds.some((p) => p.id === ownerId) ? ownerId : (playersWithRounds[0]?.id ?? null))
-
-  const playerRounds = useMemo(() => {
-    if (!playerId) return []
-    const all = finishedRoundsOf(rounds, playerId)
-    return range === 0 ? all : all.slice(0, range)
-  }, [rounds, playerId, range])
-
-  const stats = useMemo(
-    () => (playerId ? playerStats(playerRounds, playerId) : null),
-    [playerRounds, playerId],
-  )
-
-  if (!playerId || !stats || stats.rounds === 0) {
+  if (!playerId || !stats) {
     return (
       <Screen title="Estadísticas" nav>
         <EmptyState icon={<ChartColumn className="size-12" />} title="Aún no hay rondas terminadas">
@@ -62,12 +73,19 @@ export function StatsScreen() {
     )
   }
 
-  const distributionTotal = Object.values(stats.scoreDistribution).reduce((a, b) => a + b, 0)
-  const fairwayKnown = stats.fairwayPct !== null
+  const trend = (key: MetricKey) => trendOf(METRICS[key], stats, previousStats)
+  const series = (key: MetricKey) => seriesOf(METRICS[key], perRound).map((p) => p.value)
+  const { best, worst } = highlights(stats, previousStats)
+
+  const distribution = stats.scoreDistribution
+  const scoredHoles = Object.values(distribution).reduce((a, b) => a + b, 0)
+  const share = (n: number) => formatPct(scoredHoles > 0 ? n / scoredHoles : null)
+  const hasParAverages = ([3, 4, 5] as const).some((par) => stats.averageByPar[par] !== null)
+  const { counts } = stats
 
   return (
     <Screen title="Estadísticas" nav>
-      <div className="space-y-6">
+      <div className="space-y-5">
         {playersWithRounds.length > 1 && (
           <div className="flex gap-2 overflow-x-auto pb-1">
             {playersWithRounds.map((p) => (
@@ -75,7 +93,7 @@ export function StatsScreen() {
                 key={p.id}
                 type="button"
                 aria-pressed={p.id === playerId}
-                onClick={() => setChosenId(p.id)}
+                onClick={() => setStatsSelection({ playerId: p.id })}
                 className={`flex min-h-12 shrink-0 items-center gap-2 rounded-full border-2 border-black py-1 pr-4 pl-1 text-lg font-extrabold ${
                   p.id === playerId ? 'bg-black text-white' : 'bg-white'
                 }`}
@@ -87,7 +105,7 @@ export function StatsScreen() {
           </div>
         )}
 
-        <Segmented<Range>
+        <Segmented<StatsRange>
           label="Rondas incluidas"
           options={[
             { value: 5, label: 'Últ. 5' },
@@ -96,92 +114,133 @@ export function StatsScreen() {
             { value: 0, label: 'Todas' },
           ]}
           value={range}
-          onChange={setRange}
+          onChange={(value) => setStatsSelection({ range: value })}
         />
 
-        <div className="grid grid-cols-2 gap-2">
-          <Tile label="Rondas" value={String(stats.rounds)} hint={`${stats.holes} hoyos`} />
-          <Tile
-            label="Media 18 h"
-            value={formatNumber(stats.averageGross18)}
-            hint={stats.bestGross18 !== null ? `Mejor: ${stats.bestGross18}` : 'Sin rondas de 18'}
-          />
-          <Tile label="Stableford 18 h" value={formatNumber(stats.averageStableford)} hint="puntos de media" />
-          <Tile label="Putts / ronda" value={formatNumber(stats.puttsPerRound)} hint={`${formatNumber(stats.puttsPerGir, 2)} por green`} />
-          <Tile label="Calles" value={formatPct(stats.fairwayPct)} hint="par 4 y 5" />
-          <Tile label="Greens (GIR)" value={formatPct(stats.girPct)} />
-          <Tile label="Scrambling" value={formatPct(stats.scramblingPct)} hint="par sin GIR" />
-          <Tile label="Sand saves" value={formatPct(stats.sandSavePct)} />
-          <Tile label="Penalidades" value={formatNumber(stats.penaltiesPerRound)} hint="por ronda" />
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => open('score')}
+            className="block w-full rounded-2xl bg-fairway p-4 text-left text-white active:bg-black"
+          >
+            <span className="flex items-center justify-between gap-2">
+              <span className="text-base font-extrabold uppercase">Media 18 hoyos</span>
+              <ChevronRight className="size-7" strokeWidth={3} aria-hidden="true" />
+            </span>
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="text-6xl leading-none font-black tabular-nums">
+                {formatNumber(stats.averageGross18)}
+              </span>
+              <TrendChip kind="number" trend={trend('score')} onDark />
+            </span>
+            <span className="mt-1 block text-lg font-bold">
+              {stats.bestGross18 !== null ? `Mejor: ${stats.bestGross18}` : 'Sin rondas de 18 hoyos'}
+              {stats.averageStableford !== null &&
+                ` · Stableford: ${formatNumber(stats.averageStableford)} pts`}
+            </span>
+          </button>
+          <p className="text-base font-bold">{comparison}</p>
         </div>
 
-        {fairwayKnown && (
-          <Section title="Salidas">
-            <div className="flex h-16 overflow-hidden rounded-2xl border-2 border-black text-lg font-black">
-              {[
-                { label: 'Izq.', value: stats.missLeftPct ?? 0, className: 'bg-white text-black' },
-                { label: 'Calle', value: stats.fairwayPct ?? 0, className: 'bg-fairway text-white' },
-                { label: 'Der.', value: stats.missRightPct ?? 0, className: 'bg-white text-black' },
-              ].map((seg, i) => (
-                <div
-                  key={seg.label}
-                  className={`flex min-w-16 flex-col items-center justify-center leading-tight ${seg.className} ${
-                    i > 0 ? 'border-l-2 border-black' : ''
-                  }`}
-                  style={{ flexGrow: Math.max(seg.value, 0.01) }}
-                >
-                  <span className="text-sm">{seg.label}</span>
-                  {formatPct(seg.value)}
-                </div>
-              ))}
-            </div>
-          </Section>
-        )}
-
-        <Section title="Media por par">
-          <div className="grid grid-cols-3 gap-2">
-            {([3, 4, 5] as const).map((par) => {
-              const avg = stats.averageByPar[par]
-              return (
-                <Tile
-                  key={par}
-                  label={`Par ${par}`}
-                  value={formatNumber(avg, 2)}
-                  hint={avg === null ? undefined : formatToPar(Math.round((avg - par) * 100) / 100).replace('.', ',')}
-                />
-              )
-            })}
+        {(best || worst) && (
+          <div className="space-y-2">
+            {best && <HighlightRow highlight={best} good />}
+            {worst && <HighlightRow highlight={worst} good={false} />}
           </div>
-        </Section>
-
-        {distributionTotal > 0 && (
-          <Section title="Resultados por hoyo">
-            <ul className="space-y-2">
-              {(Object.keys(SCORE_TYPE_LABELS) as ScoreType[]).map((type) => {
-                const count = stats.scoreDistribution[type]
-                const pct = count / distributionTotal
-                return (
-                  <li key={type} className="flex items-center gap-2">
-                    <span className="w-28 shrink-0 text-base font-extrabold">{SCORE_TYPE_LABELS[type]}</span>
-                    <span className="h-8 flex-1 overflow-hidden rounded-lg border-2 border-black">
-                      <span
-                        className={`block h-full ${SCORE_TYPE_BAR[type]}`}
-                        style={{ width: `${pct * 100}%` }}
-                      />
-                    </span>
-                    <span className="w-16 shrink-0 text-right text-lg font-black tabular-nums">
-                      {Math.round(pct * 100)} %
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          </Section>
         )}
+
+        <div className="space-y-2">
+          {stats.fairwayPct !== null && (
+            <StatRow
+              title="Calles"
+              kind="pct"
+              value={formatPct(stats.fairwayPct)}
+              trend={trend('fairways')}
+              details={`Izq. ${formatPct(stats.missLeftPct)} · Der. ${formatPct(stats.missRightPct)}`}
+              series={series('fairways')}
+              onClick={() => open('fairways')}
+            />
+          )}
+          {stats.girPct !== null && (
+            <StatRow
+              title="Greens en regulación"
+              kind="pct"
+              value={formatPct(stats.girPct)}
+              trend={trend('greens')}
+              details={`${counts.girHit} de ${counts.girPossible} greens`}
+              series={series('greens')}
+              onClick={() => open('greens')}
+            />
+          )}
+          {(stats.scramblingPct !== null || stats.sandSavePct !== null) && (
+            <StatRow
+              title="Recuperar"
+              kind="pct"
+              value={formatPct(stats.scramblingPct)}
+              trend={trend('scrambling')}
+              details={`Scrambling · Búnker ${formatPct(stats.sandSavePct)}`}
+              series={series('scrambling')}
+              onClick={() => open('recovery')}
+            />
+          )}
+          {stats.puttsPerRound !== null && (
+            <StatRow
+              title="Putting"
+              kind="number"
+              value={formatNumber(stats.puttsPerRound)}
+              trend={trend('putts')}
+              details={`Por ronda · ${formatNumber(stats.puttsPerGir, 2)} por green`}
+              series={series('putts')}
+              onClick={() => open('putting')}
+            />
+          )}
+          {stats.penaltiesPerRound !== null && (
+            <StatRow
+              title="Penalidades"
+              kind="number"
+              value={formatNumber(stats.penaltiesPerRound)}
+              trend={trend('penalties')}
+              details="Por ronda"
+              series={series('penalties')}
+              onClick={() => open('penalties')}
+            />
+          )}
+          {hasParAverages && (
+            <StatRow title="Media por par" kind="number" onClick={() => open('par')}>
+              <span className="mt-1 grid grid-cols-3 gap-2">
+                {([3, 4, 5] as const).map((par) => (
+                  <span key={par}>
+                    <span className="block text-3xl leading-tight font-black tabular-nums">
+                      {formatNumber(stats.averageByPar[par])}
+                    </span>
+                    <span className="block text-base leading-tight font-bold">
+                      Par {par}
+                      <br />
+                      {formatOverPar(stats.averageByPar[par], par)}
+                    </span>
+                  </span>
+                ))}
+              </span>
+            </StatRow>
+          )}
+          {stats.parOrBetterPct !== null && (
+            <StatRow
+              title="Resultados"
+              kind="pct"
+              value={formatStat('pct', stats.parOrBetterPct)}
+              trend={trend('parOrBetter')}
+              details={`Par o mejor · Bogey ${share(distribution.bogey)} · Doble o peor ${share(
+                distribution.doubleBogey + distribution.worse,
+              )}`}
+              series={series('parOrBetter')}
+              onClick={() => open('results')}
+            />
+          )}
+        </div>
 
         <Section title="Rondas incluidas">
           <ul className="space-y-2">
-            {playerRounds.map((r) => {
+            {current.map((r) => {
               const p = r.players.find((x) => x.playerId === playerId)
               if (!p) return null
               const t = roundTotals(r, p)

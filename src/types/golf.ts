@@ -225,4 +225,27 @@ export interface PlayerStats {
   penaltiesPerRound: number | null
   averageByPar: Record<3 | 4 | 5, number | null>
   scoreDistribution: Record<ScoreType, number>
+  /** Hoyos con par o mejor sobre los hoyos con resultado. */
+  parOrBetterPct: number | null
+  girByPar: Record<3 | 4 | 5, number | null>
+  /** Hoyos con 1 putt y con 3 o más, sobre los hoyos con putts apuntados. */
+  onePuttPct: number | null
+  threePuttPct: number | null
+  /** Recuentos para mostrar "x de y". */
+  counts: StatCounts
+}
+
+export interface StatCounts {
+  rounds18: number
+  fairwayHit: number
+  fairwayPossible: number
+  girHit: number
+  girPossible: number
+  scrambles: number
+  scrambleChances: number
+  sandSaves: number
+  sandChances: number
+  putts: number
+  puttHoles: number
+  penalties: number
 }

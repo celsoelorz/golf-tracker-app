@@ -10,6 +10,8 @@ import { PlayerEditorScreen } from './screens/PlayerEditorScreen'
 import { PlayersScreen } from './screens/PlayersScreen'
 import { ActiveScorecardScreen, RoundDetailScreen } from './screens/ScorecardScreens'
 import { SettingsScreen } from './screens/SettingsScreen'
+import { StatDetailScreen } from './screens/StatDetailScreen'
+import { isStatPage } from './screens/statPages'
 import { StatsScreen } from './screens/StatsScreen'
 
 function Router({ path }: { path: string }) {
@@ -38,6 +40,8 @@ function Router({ path }: { path: string }) {
   if (course) return <CourseEditorScreen key={course.id} id={course.id} />
   const player = matchPath('/players/:id', path)
   if (player) return <PlayerEditorScreen key={player.id} id={player.id} />
+  const stat = matchPath('/stats/:page', path)
+  if (stat && isStatPage(stat.page)) return <StatDetailScreen page={stat.page} />
 
   return <HomeScreen />
 }

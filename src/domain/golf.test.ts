@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { Course, Hole, Par, Player } from '../types/golf'
+import type { Course, Hole, Par, Player, Round } from '../types/golf'
 import { allocateHandicapStrokes, courseHandicap, playingHandicap } from './handicap'
 import { createRound, holeOrderFor, pendingHoles, updateScore } from './round'
 import { holeResult, roundTotals, stablefordPoints } from './scoring'
 import { playerStats } from './stats'
+import { highlights, METRICS, perRoundStats, seriesOf, statsWindows, trendOf } from './trends'
 
 // Pares y hándicaps de hoyo de un campo típico (par 72).
 const PARS: Par[] = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 5, 4]
@@ -144,5 +145,68 @@ describe('rondas y estadísticas', () => {
     expect(stats.missLeftPct).toBe(1)
     expect(stats.scoreDistribution.bogey).toBe(18)
     expect(stats.averageByPar[3]).toBe(4)
+  })
+})
+
+describe('tendencias', () => {
+  function finishedRound(id: string, startedAt: string, strokesOverPar: number, putts: number): Round {
+    const course = makeCourse()
+    let round = createRound({
+      course,
+      selection: 'all',
+      format: 'stroke',
+      players: [{ player, tee: course.tees[0], playingHandicap: 16, trackStats: true }],
+    })
+    for (const hole of course.holes) {
+      round = updateScore(round, 0, hole.number, {
+        strokes: hole.par + strokesOverPar,
+        putts,
+        fairway: hole.par >= 4 ? 'hit' : undefined,
+      })
+    }
+    return { ...round, id, startedAt, status: 'finished' }
+  }
+
+  it('separa la ventana actual de las rondas anteriores', () => {
+    const rounds = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => ({ id }) as Round)
+    expect(statsWindows(rounds, 5).current.map((r) => r.id)).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(statsWindows(rounds, 5).previous.map((r) => r.id)).toEqual(['f', 'g'])
+    expect(statsWindows(rounds, 0).previous).toEqual([])
+  })
+
+  it('compara con las rondas anteriores y sabe qué es mejorar', () => {
+    const recent = [finishedRound('r2', '2026-12-02', 0, 2)]
+    const older = [finishedRound('r1', '2026-12-01', 1, 1)]
+    const now = playerStats(recent, 'p1')
+    const before = playerStats(older, 'p1')
+
+    // Menos golpes es mejor.
+    expect(trendOf(METRICS.score, now, before)).toMatchObject({ delta: -18, better: true })
+    // Más putts es peor: 36 frente a 18.
+    expect(trendOf(METRICS.putts, now, before)).toMatchObject({ delta: 18, better: false })
+    // Mismas calles: sin cambio.
+    expect(trendOf(METRICS.fairways, now, before)).toMatchObject({ delta: 0, better: null })
+    // 100 % de pares frente a 0 %.
+    expect(trendOf(METRICS.parOrBetter, now, before)?.better).toBe(true)
+
+    const { best, worst } = highlights(now, before)
+    expect(worst?.metric.key).toBe('putts')
+    // Greens y pares pasan los dos de 0 % a 100 %.
+    expect(['greens', 'parOrBetter']).toContain(best?.metric.key)
+  })
+
+  it('cuenta 1 putt, 3 putts y greens por par', () => {
+    const stats = playerStats([finishedRound('r1', '2026-12-01', 0, 1)], 'p1')
+    expect(stats.onePuttPct).toBe(1)
+    expect(stats.threePuttPct).toBe(0)
+    // Par con 1 putt: golpes − putts = par − 1 → no es GIR.
+    expect(stats.girByPar[4]).toBe(0)
+    expect(stats.counts.fairwayHit).toBe(14)
+  })
+
+  it('saca la serie de la más antigua a la más reciente', () => {
+    const rounds = [finishedRound('r2', '2026-12-02', 0, 2), finishedRound('r1', '2026-12-01', 1, 2)]
+    const series = seriesOf(METRICS.score, perRoundStats(rounds, 'p1'))
+    expect(series.map((p) => p.value)).toEqual([90, 72])
   })
 })
